@@ -87,7 +87,7 @@ return function()
 	if (ImGui.Button("Teleport To Bounty Target")) then
 		Script.RunInFiber(function()
 			local target = TryGetAllBountyTargets()[1]
-			if (not target or not ENTITY.DOES_ENTITY_EXIST(target)) then
+			if not (target && ENTITY.DOES_ENTITY_EXIST(target)) then
 				log.warning("Could not find any bounty targets!")
 				return
 			end

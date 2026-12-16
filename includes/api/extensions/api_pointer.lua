@@ -90,7 +90,9 @@ function Pointer:GetDisp32(offset, adjust)
 end
 
 ---@param size? number bytes, defaults to 16
-function Pointer:Dump(size)
+---@param strHandler? fun(txt: string)
+function Pointer:Dump(size, strHandler)
+	strHandler = strHandler or print
 	if (self:IsNull()) then
 		log.debug("Memory Dump<nullptr>")
 		return
@@ -102,12 +104,11 @@ function Pointer:Dump(size)
 		table.insert(result, _F("%02X", self:Add(i):ReadUint8()))
 	end
 
-	log.fdebug(
-		"Memory Dump<0x%X + 0x%X>: %s",
+	local msg = _F("Memory Dump<0x%X + 0x%X>: %s",
 		self:GetAddress(),
 		size,
-		table.concat(result, " ")
-	)
+		table.concat(result, " "))
+	strHandler(msg)
 end
 
 ---@param size? number bytes, defauts to 16

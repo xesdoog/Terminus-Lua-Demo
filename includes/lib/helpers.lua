@@ -137,23 +137,42 @@ function Helpers.TryForceHogtie(ped, numAttempts)
 	end
 end
 
+---@param ped integer
+---@param doubleCheck? boolean
+---@return boolean
+function Helpers.ForceKickPedFromVehicle(ped, doubleCheck)
+	if (doubleCheck && PED.IS_PED_ON_FOOT(ped)) then
+		return true
+	end
+
+	local maxAttempts = 5
+	local attempts = 0
+	local enterExitVehicleFlags = 1 << 4 | 1 << 6
+	while (not PED.IS_PED_ON_FOOT(ped) && attempts < maxAttempts) do
+		TASK.TASK_LEAVE_ANY_VEHICLE(ped, 0, enterExitVehicleFlags)
+		Script.Sleep(500)
+		attempts += 1
+	end
+
+	return PED.IS_PED_ON_FOOT(ped)
+end
+
 ---@param entity integer
 ---@param tpOffset? number
 ---@param pedOptions? PedGrabOptions
 function Helpers.BringEntity(entity, tpOffset, pedOptions)
 	if (not Helpers.TryTakeControlOf(entity)) then
-		log.fwarning("Failed to take control of target ped. Kidnapping outcome may not end as expected.")
+		log.warning("Failed to take control of target entity!")
 	end
 
 	if (not Helpers.BringEntityToPlayer(entity, tpOffset or 1)) then
-		log.warning("Task failed miserably!")
+		log.warning("Failed to bring entity!")
 		return
 	end
 
 	if (ENTITY.IS_ENTITY_A_PED(entity) && not PED.IS_PED_A_PLAYER(entity)) then
-		if (not PED.IS_PED_ON_FOOT(entity)) then
-			TASK.CLEAR_PED_TASKS_IMMEDIATELY(entity, true, true)
-			Script.Sleep(60)
+		if (not PED.IS_PED_ON_FOOT(entity) && Helpers.ForceKickPedFromVehicle(entity, false)) then
+			log.warning("Failed to kick ped from vehicle!")
 		end
 
 		if (pedOptions?.Knockout) then
@@ -194,6 +213,19 @@ end
 ---@param pos Vector3
 function Helpers.DrawMarker(textureHash, pos)
 	GRAPHICS._DRAW_MARKER(textureHash, pos.x, pos.y, pos.z + 1.0, 0, 0, 0, 0, 0, 0, 1.0 , 1.0, 1.0, 250, 250, 100, 250, false, true, 2, false, 0, 0, true)
+end
+
+---@param text string
+function Helpers.TextCentered(text)
+	local textWidth   = ImGui.CalcTextSize(text).x
+	local windowWidth = ImGui.GetContentRegionAvail().x
+	local posX        = (windowWidth - textWidth) * 0.5
+
+	if (posX > 0.0) then
+		ImGui.SetCursorPosX(ImGui.GetCursorPosX() + posX)
+	end
+
+	ImGui.Text(text)
 end
 
 return Helpers

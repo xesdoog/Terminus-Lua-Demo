@@ -2,12 +2,9 @@ local NATIVE_INPUTS = require("includes.data.native_inputs")
 local Config        = require("includes.lib.global_vars").Config
 local Helpers       = require("includes.lib.helpers")
 local Set           = require("includes.api.classes.Set")
+local INPUT_AIM     = NATIVE_INPUTS.INPUT_AIM
+local INPUT_ATTACK  = NATIVE_INPUTS.INPUT_ATTACK
 local IsPlaying     = Helpers.IsPlaying
-
-
-local INPUT_AIM         = NATIVE_INPUTS.INPUT_AIM
-local INPUT_ATTACK      = NATIVE_INPUTS.INPUT_ATTACK
-local INPUT_FRONTEND_LB = NATIVE_INPUTS.INPUT_FRONTEND_LB
 
 
 ---@class SyncShot
@@ -58,7 +55,7 @@ function SyncShot:DrawTags()
 			continue
 		end
 
-		local coords = PED.GET_PED_BONE_COORDS(ped, 21030, 0, 0, 0.0)
+		local coords = PED.GET_PED_BONE_COORDS(ped, 21030, 0.0, 0.0, 0.0)
 		GRAPHICS._DRAW_MARKER(
 			0x50638AB9,
 			coords.x, coords.y, coords.z + 0.5,
@@ -81,17 +78,17 @@ end
 ---@param target integer
 function SyncShot:OnTargetTagged(target)
 	if (self.m_targets:Contains(target)) then
-		AUDIO.PLAY_SOUND_FRONTEND("Leaderboard_Hide", "MP_Leaderboard_Sounds", false, 0)
+		AUDIO.PLAY_SOUND_FRONTEND("LEADERBOARD_HIDE", "MP_LEADERBOARD_SOUNDS", false, 0)
 		self.m_targets:Pop(target)
 		return
 	end
 
 	local cfg = Config.syncshot
 	if (cfg.max_targets > 0 && self.m_targets:Size() >= cfg.max_targets) then
-		AUDIO.PLAY_SOUND_FRONTEND("Idle_Kick_Message", "RDRO_Idle_Kick_Sounds", true, 0)
+		AUDIO.PLAY_SOUND_FRONTEND("IDLE_KICK_MESSAGE", "RDRO_IDLE_KICK_SOUNDS", true, 0)
 		log.warning("[SyncShot]: Maximum number of targets reached!")
 	else
-		AUDIO.PLAY_SOUND_FRONTEND("Leaderboard_Show", "MP_Leaderboard_Sounds", false, 0)
+		AUDIO.PLAY_SOUND_FRONTEND("LEADERBOARD_SHOW", "MP_LEADERBOARD_SOUNDS", false, 0)
 		self.m_targets:Push(target)
 	end
 end
@@ -114,7 +111,7 @@ function SyncShot:Cleanup()
 
 		local pedCoords    = ENTITY.GET_ENTITY_COORDS(ped, false, true)
 		local playerCoords = ENTITY.GET_ENTITY_COORDS(PLAYER.PLAYER_PED_ID(), false, true)
-		if (BUILTIN.VDIST(pedCoords.x, pedCoords.y, pedCoords.z, playerCoords.x, playerCoords.y, playerCoords.z) >= 200) then
+		if (playerCoords:Distance(pedCoords) >= 200) then
 			trash:Push(ped)
 		end
 	end
@@ -123,6 +120,7 @@ function SyncShot:Cleanup()
 		self.m_targets:Pop(ped)
 	end
 
+	trash = nil
 	self.m_last_target_cleanup:Reset()
 end
 
@@ -131,7 +129,7 @@ function SyncShot:OnTick()
 	self:DrawTags()
 
 	local playerPed = PLAYER.PLAYER_PED_ID()
-	if (not WEAPON.IS_PED_ARMED(playerPed, 4)) then
+	if (not WEAPON.IS_PED_ARMED(playerPed, Enums.ePedArmedFlags.PAF_RANGED)) then
 		return
 	end
 
@@ -157,7 +155,7 @@ function SyncShot:OnTick()
 
 		Script.Sleep(250)
 		for ped in self.m_targets:Iter() do
-			if not (ENTITY.IS_ENTITY_DEAD(ped) && PED.IS_PED_A_PLAYER(ped)) then
+			if not (ENTITY.IS_ENTITY_DEAD(ped) || PED.IS_PED_A_PLAYER(ped)) then
 				ENTITY.SET_ENTITY_HEALTH(ped, 0, playerPed)
 			end
 		end
@@ -171,16 +169,18 @@ end
 
 ---@public
 function SyncShot:Draw()
-	local cfg = Config.syncshot
-	cfg.enabled = ImGui.Toggle("Enable Script##SyncShot", cfg.enabled)
+	local cfg     = Config.syncshot
+	local current = KeyManager:GetKeyByCode(cfg.hotkey)
+	local keyName = current and current.name or string.format("0x%X", cfg.hotkey)
+
+	cfg.enabled   = ImGui.Toggle("Enable Script##SyncShot", cfg.enabled)
 	Helpers.Tooltip(
-		"Aim at peds and press [A] to tag them.\nAll tagged enemies will be shot in the head as soon as you fire your weapon."
+		"Aim at peds and press [%s] to tag them.\nAll tagged enemies will be shot in the head as soon as you fire your weapon.",
+		keyName
 	)
 
-
 	if (cfg.enabled) then
-		local current = KeyManager:GetKeyByCode(cfg.hotkey)
-		if (ImGui.BeginCombo("Hotkey##SyncShot", current ? current.name : string.format("0x%X", cfg.hotkey))) then
+		if (ImGui.BeginCombo("Hotkey##SyncShot", keyName)) then
 			for k, v in pairs(eVirtualKeyCodes) do
 				local selected = v == cfg.hotkey
 				if (ImGui.Selectable(k, selected)) then

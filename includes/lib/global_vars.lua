@@ -1,6 +1,8 @@
 return {
 	---@class Config
 	Config = {
+		gui_toggle = "F5",
+		ragdoll = "W",
 		bounty_kidnapper = {
 			Knockout = false,
 			Hogtie   = false,

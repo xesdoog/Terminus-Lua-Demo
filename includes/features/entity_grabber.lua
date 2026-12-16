@@ -81,7 +81,7 @@ function EntityGrabber:ValidateTarget(target)
 	local maxDistance = config.max_distance
 	if (maxDistance > 0.0) then
 		local entityPos = ENTITY.GET_ENTITY_COORDS(target, false, true)
-		local playerPos = ENTITY.GET_ENTITY_COORDS(PLAYER.PLAYER_ID(), false, true)
+		local playerPos = ENTITY.GET_ENTITY_COORDS(PLAYER.PLAYER_PED_ID(), false, true)
 		if (playerPos:Distance(entityPos) > maxDistance) then
 			return false
 		end
@@ -110,6 +110,9 @@ function EntityGrabber:ValidateTarget(target)
 		end
 
 		if (IsBitSet(entityFlags, eEntityGrabFlags.Human) && PED.IS_PED_HUMAN(target)) then
+			if (PED.IS_PED_A_PLAYER(target)) then
+				return false -- no griefing
+			end
 			return true
 		end
 	end
@@ -120,7 +123,7 @@ end
 ---@private
 function EntityGrabber:OnTick()
 	local config = Config.entity_grabber
-	if not (config.enabled && WEAPON.IS_PED_ARMED(PLAYER.PLAYER_PED_ID(), 4)) then
+	if not (config.enabled && WEAPON.IS_PED_ARMED(PLAYER.PLAYER_PED_ID(), Enums.ePedArmedFlags.PAF_RANGED)) then
 		return
 	end
 
@@ -137,13 +140,15 @@ end
 
 ---@public
 function EntityGrabber:Draw()
-	local cfg   = Config.entity_grabber
-	cfg.enabled = ImGui.Toggle("Enable Script##EntityGrabber", cfg.enabled)
-	Tooltip("Aim at an entity with any firerarm and press [F] to bring them to you.")
+	local cfg     = Config.entity_grabber
+	local current = KeyManager:GetKeyByCode(cfg.hotkey)
+	local keyName = current and current.name or string.format("0x%X", cfg.hotkey)
+
+	cfg.enabled   = ImGui.Toggle("Enable Script##EntityGrabber", cfg.enabled)
+	Tooltip("Aim at an entity with any firearm and press [%s] to bring them to you.", keyName)
 
 	if (cfg.enabled) then
-		local current = KeyManager:GetKeyByCode(cfg.hotkey)
-		if (ImGui.BeginCombo("Hotkey##EntityGrabber", current ? current.name : string.format("0x%X", cfg.hotkey))) then
+		if (ImGui.BeginCombo("Hotkey##EntityGrabber", keyName)) then
 			for k, v in pairs(eVirtualKeyCodes) do
 				local selected = v == cfg.hotkey
 				if (ImGui.Selectable(k, selected)) then
@@ -165,7 +170,7 @@ function EntityGrabber:Draw()
 		ImGui.SeparatorText("Entity Flags")
 		for _, obj in pairs(EntityFlagsUiSetup) do
 			local bit = obj.bit
-			if select(2, ImGui.Checkbox(obj.label, IsBitSet(cfg.entity_flags, bit))) then
+			if (select(2, ImGui.Checkbox(obj.label, IsBitSet(cfg.entity_flags, bit)))) then
 				cfg.entity_flags = FlipBit(cfg.entity_flags, bit)
 			end
 		end
