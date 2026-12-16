@@ -3,7 +3,24 @@ local Helpers             = require("includes.lib.helpers")
 local Pair                = require("includes.api.classes.Pair")
 local dailyChallengeGoals = require("includes.daily_challenges.challenge_goals")
 local dailyChallengeStats = require("includes.daily_challenges.challenge_stats")
+local icons               = require("includes.lib.icons")
 local inventoryItemHash   = 0
+local fieldGuide          = {
+	numEntries       = table.getlen(Enums.eAnimalType),
+	searchBuffer     = "",
+	selectedAnimal   = "None",
+	unlockAll        = false,
+	progress         = 0,
+	cancelInProgress = false,
+	baseStats        = {
+		"KILLED",
+		"SKINNED",
+		"TRACKED",
+		"SEDATED",
+		"SAMPLED",
+		"PHOTOGRAPHED",
+	}
+}
 
 
 local gxtBuff = {
@@ -22,6 +39,14 @@ local scrFuncBuff = {
 	result     = nil, ---@type any
 }
 
+local horseMasks = {
+	Pair("mp_mask_hr1_000", 0x35AB3F38),
+	Pair("mp_mask_hr1_001", 0x79DBC798),
+	Pair("mp_mask_hr1_002", 0x881A6415),
+	Pair("mp_mask_hr1_003", 0x5A510883),
+}
+
+local selectedHorseMask = horseMasks[1]
 
 ---@type array<Pair<string, eScrValueType>>
 local ScrValueTypeMap = {
@@ -284,7 +309,7 @@ local function DrawScrFuncs()
 	end
 end
 
-local function DrawHorseBonding()
+local function DrawHorse()
 	local mount = LocalPlayer.GetMount()
 	if (not mount:IsValid()) then
 		ImGui.Text("Please mount your horse!")
@@ -355,6 +380,115 @@ local function DrawHorseBonding()
 			NetStableHorseBondingXPPatHorseMax:WriteFloat(maxDefault)
 		end)
 	end
+
+	ImGui.Spacing()
+	if (ImGui.BeginCombo("Horse Masks", selectedHorseMask.first)) then
+		for _, pair in ipairs(horseMasks) do
+			local selected = (pair == selectedHorseMask)
+			if (ImGui.Selectable(pair.first, selected)) then
+				selectedHorseMask = pair
+			end
+
+			if (selected) then
+				ImGui.SetItemDefaultFocus()
+			end
+		end
+		ImGui.EndCombo()
+	end
+
+	if (selectedHorseMask && ImGui.Button("Equip Horse Mask")) then
+		Script.RunInFiber(function()
+			local mountHandle = mount:GetHandle()
+			PED._EQUIP_META_PED_OUTFIT(mountHandle, selectedHorseMask.second)
+			PED._UPDATE_PED_VARIATION(mountHandle, false, true, true, true, false)
+			PED._0xAAB86462966168CE(mountHandle, true)
+		end)
+	end
+end
+
+local function DrawFieldGuide()
+	local numEntries = fieldGuide.numEntries
+	local progress   = fieldGuide.progress
+	if (progress > 0) then
+		if (progress >= numEntries) then
+			progress, fieldGuide.progress = 0, 0
+		end
+
+		ImGui.Text("A bulk unlock is uderway, please wait or press the button below to abort.")
+		ImGui.ProgressBar(progress / numEntries)
+
+		if (ImGui.Button(icons.ICON_LC_CIRCLE_X .. " Cancel")) then
+			fieldGuide.cancelInProgress = true
+		end
+
+		return
+	end
+
+	if (ImGui.BeginCombo("Animal To Complete", fieldGuide.selectedAnimal)) then
+		ImGui.SetNextItemWidth(-1)
+		fieldGuide.searchBuffer = ImGui.InputTextWithHint(
+			"##atsearch",
+			icons.ICON_LC_SEARCH,
+			fieldGuide.searchBuffer,
+			256,
+			ImGuiInputTextFlags.CharsUppercase
+		)
+		ImGui.Separator()
+		ImGui.Spacing()
+
+		for animalType in pairs(Enums.eAnimalType) do
+			if (not animalType:find(fieldGuide.searchBuffer)) then
+				continue
+			end
+
+			local selected = (animalType == fieldGuide.selectedAnimal)
+			if (ImGui.Selectable(animalType, selected)) then
+				fieldGuide.selectedAnimal = animalType
+			end
+
+			if (selected) then
+				ImGui.SetItemDefaultFocus()
+			end
+		end
+		ImGui.EndCombo()
+	end
+
+	ImGui.BeginDisabled(fieldGuide.selectedAnimal == "None")
+	if (ImGui.Button("Complete Selected")) then
+		for _, base in ipairs(fieldGuide.baseStats) do
+			Stats.IncrementInt(base, fieldGuide.selectedAnimal, 1)
+			-- STATS._STAT_ADD_ANIMAL_SAMPLE_TARGET(_J(fieldGuide.selectedAnimal))
+		end
+	end
+	ImGui.EndDisabled()
+
+	ImGui.SameLine()
+	if (ImGui.Button(icons.ICON_LC_LIST_CHECKS .. " Complete All Animals")) then
+		fieldGuide.progress = 0
+		Script.RunInFiber(function()
+			for animalType in pairs(Enums.eAnimalType) do
+				fieldGuide.progress += 1
+				for _, base in ipairs(fieldGuide.baseStats) do
+					if (fieldGuide.cancelInProgress) then
+						break
+					end
+
+					Stats.IncrementInt(base, animalType, 1)
+					sleep(10)
+				end
+
+				if (fieldGuide.cancelInProgress) then
+					break
+				end
+				sleep(940)
+			end
+
+			fieldGuide.progress         = 0
+			fieldGuide.cancelInProgress = false
+		end)
+	end
+	Helpers.Tooltip(
+		"This takes a few seconds to complete in order to (hopefully) stay under the radar.\nThere are 250 entries in the animal field guide, and there's a full second delay between each animal entry.\nIf my math is mathing, that's about 4 minutes.")
 end
 
 return function()
@@ -385,8 +519,12 @@ return function()
 	end
 
 	ImGui.Spacing()
-	ImGui.SeparatorText("Horse Bonding")
-	DrawHorseBonding()
+	ImGui.SeparatorText("Horse")
+	DrawHorse()
+
+	ImGui.Spacing()
+	ImGui.SeparatorText("Animal Field Guide")
+	DrawFieldGuide()
 
 	ImGui.Spacing()
 	ImGui.SeparatorText("GXT Explorer")
