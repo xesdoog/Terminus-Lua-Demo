@@ -110,10 +110,7 @@ function EntityGrabber:ValidateTarget(target)
 		end
 
 		if (IsBitSet(entityFlags, eEntityGrabFlags.Human) && PED.IS_PED_HUMAN(target)) then
-			if (PED.IS_PED_A_PLAYER(target)) then
-				return false -- no griefing
-			end
-			return true
+			return not PED.IS_PED_A_PLAYER(target) -- no griefing
 		end
 	end
 

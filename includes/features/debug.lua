@@ -1,4 +1,5 @@
 local DrawPokerDbg        = require("includes.features.pkr_dbg")
+local ScrFuncs            = require("includes.data.script_functions")
 local Helpers             = require("includes.lib.helpers")
 local Pair                = require("includes.api.classes.Pair")
 local dailyChallengeGoals = require("includes.daily_challenges.challenge_goals")
@@ -39,15 +40,6 @@ local scrFuncBuff = {
 	result     = nil, ---@type any
 }
 
-local horseMasks = {
-	Pair("mp_mask_hr1_000", 0x35AB3F38),
-	Pair("mp_mask_hr1_001", 0x79DBC798),
-	Pair("mp_mask_hr1_002", 0x881A6415),
-	Pair("mp_mask_hr1_003", 0x5A510883),
-}
-
-local selectedHorseMask = horseMasks[1]
-
 ---@type array<Pair<string, eScrValueType>>
 local ScrValueTypeMap = {
 	Pair("void", eScrValueType.Void),
@@ -60,7 +52,7 @@ local ScrValueTypeMap = {
 }
 
 local function TryAddItem()
-	if (not ITEMDATABASE._ITEMDATABASE_IS_KEY_VALID(inventoryItemHash)) then
+	if (not ITEMDATABASE._ITEMDATABASE_IS_KEY_VALID(inventoryItemHash, 0)) then
 		print("Invalid item hash!")
 		return
 	end
@@ -85,7 +77,7 @@ local function TryAddItem()
 	guid1:Add(8 * 4):WriteInt(slotHash)
 
 	local guid2 = Memory.Allocate(8 * 5)
-	if (not INVENTORY.INVENTORY_GET_GUID_FROM_ITEMID(invID, guid1:GetAddress(), inventoryItemHash, slotHash, guid2:GetAddress())) then
+	if (not INVENTORY.INVENTORY_GET_GUID_FROM_ITEMID(invID, guid1:GetAddress(), inventoryItemHash, guid1:Add(8 * 4):ReadInt(), guid2:GetAddress())) then
 		log.warning("Failed to get 2nd GUID from item ID!")
 		return
 	end
@@ -260,7 +252,7 @@ local function DrawScrFuncs()
 		ImGui.PushID(i)
 		ImGui.Text("p%d", i - 1)
 		ImGui.SameLine()
-		if (ImGui.Button("X")) then
+		if (ImGui.Button(icons.ICON_LC_CIRCLE_X)) then
 			toRemove = i
 		end
 		ImGui.SetNextItemWidth(100)
@@ -284,12 +276,8 @@ local function DrawScrFuncs()
 	ImGui.BeginDisabled(not CanCallScrFunc())
 	if (ImGui.Button("Call", scrCallBtnSz)) then
 		Script.RunInFiber(function()
-			scrFuncBuff.result = Script.CallScriptFunction(
-				scrFuncBuff.scriptName,
-				scrFuncBuff.pattern,
-				scrFuncBuff.returnType,
-				scrFuncBuff.args
-			)
+			scrFuncBuff.result = ScriptFunction(scrFuncBuff.scriptName, scrFuncBuff.pattern)
+				:Call(scrFuncBuff.returnType, scrFuncBuff.args)
 		end)
 	end
 
@@ -340,25 +328,14 @@ local function DrawHorse()
 
 			local minDefault = NetStableHorseBondingXPPatHorseMin:ReadFloat()
 			local maxDefault = NetStableHorseBondingXPPatHorseMax:ReadFloat()
-			local panParam1  = ScriptGlobal(1903838):GetPointer()
 
 			NetStableHorseBondingXPPatHorseMin:WriteFloat(5000.0)
 			NetStableHorseBondingXPPatHorseMax:WriteFloat(5001.0)
-			Script.CallScriptFunction(
-				"net_main_offline",
-				"22 04 0B 00 00 66 00 39",
-				eScrValueType.Void,
-				{
-					{ eScrValueType.Int,     mountHandle },
-					{ eScrValueType.Pointer, panParam1 },
-					{ eScrValueType.Int,     7 },
-					{ eScrValueType.Int,     0 },
-				}
-			)
+			ScrFuncs.TriggerHorseBonding(mountHandle)
 
 			Script.Sleep(2500)
-			if (ATTRIBUTE.GET_ATTRIBUTE_RANK(mountHandle, 7) < maxRank) then -- TODO: function call sometimes does nothign
-				Gui.ShowMessage("JunkScript", "Please stay mounted and pet your horse until you reach max bonding.")
+			if (ATTRIBUTE.GET_ATTRIBUTE_RANK(mountHandle, 7) < maxRank) then -- TODO: function call sometimes does nothing
+				Gui.ShowMessage("JunkScript", "Please stay mounted and pat your horse.")
 
 				local timer         = Timer(1e4)
 				local timeoutGlobal = ScriptGlobal(1290271):At(1640):At(19)
@@ -378,30 +355,6 @@ local function DrawHorse()
 
 			NetStableHorseBondingXPPatHorseMin:WriteFloat(minDefault)
 			NetStableHorseBondingXPPatHorseMax:WriteFloat(maxDefault)
-		end)
-	end
-
-	ImGui.Spacing()
-	if (ImGui.BeginCombo("Horse Masks", selectedHorseMask.first)) then
-		for _, pair in ipairs(horseMasks) do
-			local selected = (pair == selectedHorseMask)
-			if (ImGui.Selectable(pair.first, selected)) then
-				selectedHorseMask = pair
-			end
-
-			if (selected) then
-				ImGui.SetItemDefaultFocus()
-			end
-		end
-		ImGui.EndCombo()
-	end
-
-	if (selectedHorseMask && ImGui.Button("Equip Horse Mask")) then
-		Script.RunInFiber(function()
-			local mountHandle = mount:GetHandle()
-			PED._EQUIP_META_PED_OUTFIT(mountHandle, selectedHorseMask.second)
-			PED._UPDATE_PED_VARIATION(mountHandle, false, true, true, true, false)
-			PED._0xAAB86462966168CE(mountHandle, true)
 		end)
 	end
 end

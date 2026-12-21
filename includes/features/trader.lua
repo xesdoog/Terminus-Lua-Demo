@@ -8,6 +8,7 @@ local Labels = {
 	Goods     = "Goods",
 }
 
+
 local maxLabelWidth = 0
 
 local function CalcMaxLabelWidth()
@@ -93,6 +94,6 @@ return function()
 
 	-- ImGui.Spacing()
 	-- ImGui.Separator()
-	-- TraderGlobal2:At(11):WriteInt(ImGui.SliderInt("Production Time", TraderGlobal2:At(11):ReadInt(), 0, 60, "%d minutes"))
-	-- TraderGlobal2:At(13):WriteInt(ImGui.SliderInt("Supplies Time", TraderGlobal2:At(13):ReadInt(), 0, 60, "%d minutes"))
+	-- TraderGlobal2:At(11):WriteInt(ImGui.SliderInt("Production Time", TraderGlobal2:At(11):ReadInt(), 0, 60, "%d minutes")) -- tunable "NET_CAMP_TRADER_MINS_PER_GOODS"
+	-- TraderGlobal2:At(13):WriteInt(ImGui.SliderInt("Supplies Time", TraderGlobal2:At(13):ReadInt(), 0, 60, "%d minutes")) -- tunable "NET_CAMP_TRADER_MINS_FOR_RESUPPLY"
 end

@@ -77,6 +77,10 @@ end
 ---@private
 ---@param target integer
 function SyncShot:OnTargetTagged(target)
+	if (PED.IS_PED_A_PLAYER(target)) then
+		return
+	end
+
 	if (self.m_targets:Contains(target)) then
 		AUDIO.PLAY_SOUND_FRONTEND("LEADERBOARD_HIDE", "MP_LEADERBOARD_SOUNDS", false, 0)
 		self.m_targets:Pop(target)
@@ -155,7 +159,7 @@ function SyncShot:OnTick()
 
 		Script.Sleep(250)
 		for ped in self.m_targets:Iter() do
-			if not (ENTITY.IS_ENTITY_DEAD(ped) || PED.IS_PED_A_PLAYER(ped)) then
+			if (not ENTITY.IS_ENTITY_DEAD(ped) && not PED.IS_PED_A_PLAYER(ped)) then
 				ENTITY.SET_ENTITY_HEALTH(ped, 0, playerPed)
 			end
 		end
