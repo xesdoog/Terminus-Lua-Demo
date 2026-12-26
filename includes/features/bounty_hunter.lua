@@ -6,13 +6,27 @@ for _, model in ipairs(bountyPedModels) do
 	bountyTargets[Util.Joaat(model)] = true
 end
 
+---@param ped integer
+---@return boolean
+local function DoesPedHaveBountyDecor(ped)
+	if (not DECORATOR.DECOR_EXIST_ON(ped, "proc_bounty_target")) then
+		return false
+	end
+
+	return DECORATOR.DECOR_GET_BOOL(ped, "proc_bounty_target") == true
+end
+
 ---@return integer?
 local function GetBountyTargetFromScriptLocal()
 	local maybeTarget
-	if (Script.IsActive("net_fetch")) then
+	local contentHash = ScriptLocal("net_fetch", 4737):At(3489):ReadInt()
+	if (Script.IsActive("net_fetch") && (contentHash == -2096602762 || contentHash == -1777724963)) then
 		maybeTarget = ScriptLocal("net_fetch", 4737):At(7):At(PLAYER.PLAYER_ID(), 74):At(62):ReadInt()
 	elseif (Script.IsActive("fm_mission_controller")) then
 		maybeTarget = ScriptLocal("fm_mission_controller", 14093):ReadInt()
+		if (ENTITY.DOES_ENTITY_EXIST(maybeTarget) && ENTITY.IS_ENTITY_A_PED(maybeTarget) && DoesPedHaveBountyDecor(maybeTarget)) then
+			return maybeTarget
+		end
 	end
 
 	if not (maybeTarget && ENTITY.DOES_ENTITY_EXIST(maybeTarget)) then
@@ -24,16 +38,6 @@ local function GetBountyTargetFromScriptLocal()
 	end
 
 	return maybeTarget
-end
-
----@param ped integer
----@return boolean
-local function DoesPedHaveBountyDecor(ped)
-	if (not DECORATOR.DECOR_EXIST_ON(ped, "proc_bounty_target")) then
-		return false
-	end
-
-	return DECORATOR.DECOR_GET_BOOL(ped, "proc_bounty_target") == true
 end
 
 ---@return table<integer, integer>

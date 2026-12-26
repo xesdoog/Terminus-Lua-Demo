@@ -11,8 +11,8 @@ local fieldGuide          = {
 	searchBuffer     = "",
 	selectedAnimal   = "None",
 	unlockAll        = false,
-	progress         = 0,
 	cancelInProgress = false,
+	progress         = 0,
 	baseStats        = {
 		"KILLED",
 		"SKINNED",
@@ -490,4 +490,21 @@ return function()
 	-- ImGui.Spacing()
 	-- ImGui.SeparatorText("Poker Dbg")
 	-- DrawPokerDbg()
+
+	-- if (ImGui.Button("sdfsfhfdgjh")) then
+	-- 	Script.RunInFiber(function()
+	-- 		print("item: 0x9C0C1916")
+	-- 		local panParam1 = Memory.Allocate(8 * 16)
+	-- 		if (not ITEMDATABASE._ITEMDATABASE_GET_AWARD_INFO(0x9C0C1916, panParam1:GetAddress())) then
+	-- 			print("bollocks")
+	-- 			goto exit
+	-- 		end
+	-- 		for i = 0, 8 do
+	-- 			printf("panParam1.f_%d = %d", i, panParam1:Add(i * 8):ReadInt())
+	-- 		end
+	-- 		printf("panParam1.f_9 = %s", panParam1:Add(9 * 8):ReadFloat())
+	-- 		::exit::
+	-- 		Memory.Free(panParam1)
+	-- 	end)
+	-- end
 end

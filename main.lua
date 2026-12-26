@@ -5,6 +5,7 @@ require("includes.modules.KeyManager")
 
 local DrawTrader       = require("includes.features.trader")
 local DrawBountyHunter = require("includes.features.bounty_hunter")
+local DrawCollectibles = require("includes.features.collectibles")
 local DrawDebug        = require("includes.features.debug")
 
 local Config           = require("includes.lib.global_vars").Config
@@ -16,6 +17,8 @@ local Pair             = require("includes.api.classes.Pair")
 local shouldDrawGui    = false
 local windowSizeMin    = Vector2(600, 400)
 local windowSizeMax    = Vector2(600, 800)
+local cildSizeMin      = Vector2()
+local cildSizeMax      = Vector2(580, 680)
 
 local function DrawEtra()
 	ImGui.SeparatorText("SyncShot")
@@ -29,6 +32,7 @@ end
 local Tabs = {
 	Pair("Trader", DrawTrader),
 	Pair("Bounty Kidnapper", DrawBountyHunter),
+	Pair("Daily Collectibles", DrawCollectibles),
 	Pair("Misc", DrawEtra),
 	Pair("Debug", DrawDebug),
 }
@@ -44,9 +48,16 @@ local function DrawGUI()
 	ImGui.Dummy(Vector2(0, 10))
 
 	if (ImGui.BeginTabBar("##junkScriptTabs")) then
-		for _, pair in ipairs(Tabs) do
+		for i, pair in ipairs(Tabs) do
 			if (ImGui.BeginTabItem(pair.first)) then
+				ImGui.SetNextWindowSizeConstraints(cildSizeMin, cildSizeMax)
+				ImGui.BeginChild(pair.first, Vector2(),
+					ImGuiChildFlags.AlwaysAutoResize | ImGuiChildFlags.AutoResizeY,
+					ImGuiWindowFlags.NoBackground
+					| ImGuiWindowFlags.NoSavedSettings
+				)
 				pair.second()
+				ImGui.EndChild()
 				ImGui.EndTabItem()
 			end
 		end
@@ -65,7 +76,10 @@ Gui.RegisterIndependentImGui(function()
 	end
 
 	ImGui.SetNextWindowSizeConstraints(windowSizeMin, windowSizeMax)
-	if (shouldDrawGui && ImGui.Begin("##JunkScript", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.AlwaysAutoResize)) then
+	if (shouldDrawGui && ImGui.Begin("##JunkScript",
+			ImGuiWindowFlags.NoTitleBar
+			| ImGuiWindowFlags.NoResize
+			| ImGuiWindowFlags.AlwaysAutoResize)) then
 		DrawGUI()
 		ImGui.End()
 	end

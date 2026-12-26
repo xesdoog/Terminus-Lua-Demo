@@ -59,7 +59,7 @@ return function()
 
 	ImGui.Text(Labels.Materials)
 	ImGui.SameLine(maxLabelWidth)
-	local progressBarSz = Vector2(ImGui.GetContentRegionAvail().x - 45, ImGui.GetFrameHeight())
+	local progressBarSz = Vector2(ImGui.GetContentRegionAvail().x - 55, ImGui.GetFrameHeight())
 
 	ImGui.ProgressBar(materials / maxMaterials, progressBarSz)
 	ImGui.SameLine()

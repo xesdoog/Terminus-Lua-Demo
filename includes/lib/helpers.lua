@@ -228,4 +228,12 @@ function Helpers.TextCentered(text)
 	ImGui.Text(text)
 end
 
+---@param avail float
+function Helpers.ImGuiSameLineIfAvail(avail)
+	ImGui.SameLine()
+	if (ImGui.GetContentRegionAvail().x < avail) then
+		ImGui.NewLine()
+	end
+end
+
 return Helpers
