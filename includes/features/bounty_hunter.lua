@@ -16,28 +16,35 @@ local function DoesPedHaveBountyDecor(ped)
 	return DECORATOR.DECOR_GET_BOOL(ped, "proc_bounty_target") == true
 end
 
+---@param ped integer?
+local function IsMissionPed(ped)
+	if not (ped && ENTITY.DOES_ENTITY_EXIST(ped)) then
+		return false
+	end
+
+	return PED.IS_PED_HUMAN(ped) && ENTITY.IS_ENTITY_A_MISSION_ENTITY(ped)
+end
+
 ---@return integer?
 local function GetBountyTargetFromScriptLocal()
-	local maybeTarget
-	local contentHash = ScriptLocal("net_fetch", 4737):At(3489):ReadInt()
-	if (Script.IsActive("net_fetch") && (contentHash == -2096602762 || contentHash == -1777724963)) then
-		maybeTarget = ScriptLocal("net_fetch", 4737):At(7):At(PLAYER.PLAYER_ID(), 74):At(62):ReadInt()
+	if (Script.IsActive("net_fetch")) then
+		local rootContent = ScriptLocal("net_fetch", 4737)
+		local contentHash = rootContent:At(3489):ReadInt()
+		if (contentHash != -2096602762 && contentHash != -1777724963) then
+			return nil
+		end
+		local ped = rootContent:At(7):At(PLAYER.PLAYER_ID(), 74):At(62):ReadInt()
+		if (IsMissionPed(ped)) then
+			return ped
+		end
 	elseif (Script.IsActive("fm_mission_controller")) then
-		maybeTarget = ScriptLocal("fm_mission_controller", 14093):ReadInt()
-		if (ENTITY.DOES_ENTITY_EXIST(maybeTarget) && ENTITY.IS_ENTITY_A_PED(maybeTarget) && DoesPedHaveBountyDecor(maybeTarget)) then
-			return maybeTarget
+		local ped = ScriptLocal("fm_mission_controller", 14093):ReadInt()
+		if (IsMissionPed(ped) && DoesPedHaveBountyDecor(ped)) then
+			return ped
 		end
 	end
 
-	if not (maybeTarget && ENTITY.DOES_ENTITY_EXIST(maybeTarget)) then
-		return nil
-	end
-
-	if not (ENTITY.IS_ENTITY_A_PED(maybeTarget) && PED.IS_PED_HUMAN(maybeTarget) && ENTITY.IS_ENTITY_A_MISSION_ENTITY(maybeTarget)) then
-		return nil
-	end
-
-	return maybeTarget
+	return nil
 end
 
 ---@return table<integer, integer>
