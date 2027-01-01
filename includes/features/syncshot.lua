@@ -150,7 +150,7 @@ function SyncShot:OnTick()
 		for ped in self.m_targets:Iter() do
 			if (ENTITY.DOES_ENTITY_EXIST(ped) && ENTITY.IS_ENTITY_A_PED(ped) && not ENTITY.IS_ENTITY_DEAD(ped)) then
 				Helpers.ShootAtPed(ped,
-					"weapon_repeater_evans",
+					WEAPON._GET_PED_CURRENT_HELD_WEAPON(playerPed),
 					{ damage = 999, boneIndex = 21030, instigator = playerPed }
 				)
 				Script.Sleep(16)
@@ -178,10 +178,10 @@ function SyncShot:Draw()
 	local keyName = current and current.name or string.format("0x%X", cfg.hotkey)
 
 	cfg.enabled   = ImGui.Toggle("Enable Script##SyncShot", cfg.enabled)
-	Helpers.Tooltip(
+	ImGui.Tooltip(_F(
 		"Aim at peds and press [%s] to tag them.\nAll tagged enemies will be shot in the head as soon as you fire your weapon.",
 		keyName
-	)
+	))
 
 	if (cfg.enabled) then
 		if (ImGui.BeginCombo("Hotkey##SyncShot", keyName)) then
@@ -199,7 +199,7 @@ function SyncShot:Draw()
 		end
 
 		cfg.max_targets = ImGui.SliderInt("Max Targets", cfg.max_targets, 0, 10)
-		Helpers.Tooltip("Maximum number of targets. 0 means unlimited tags.")
+		ImGui.Tooltip("Maximum number of targets. 0 means unlimited tags.")
 
 		local tagCount = self.m_targets:Size()
 		ImGui.BeginDisabled(tagCount == 0)

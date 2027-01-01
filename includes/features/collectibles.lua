@@ -1,10 +1,9 @@
 -- local week_day         = math.min(6, os.date("*t").wday)
-local helpers              = require("includes.lib.helpers")
-local icons                = require("includes.lib.icons")
-local treasureMaps         = require("includes.data.treasure_maps")
-local heirlooms            = require("includes.data.collectibles.heirlooms_coords")
-local tarotCards           = require("includes.data.collectibles.cards_coords")
-local tarotCardData        = {
+local helpers        = require("includes.lib.helpers")
+local icons          = require("includes.lib.icons")
+local heirlooms      = require("includes.data.collectibles.heirlooms_coords")
+local tarotCards     = require("includes.data.collectibles.cards_coords")
+local tarotCardData  = {
 	suitsOrdered = {
 		"Cups",
 		"Pentacles",
@@ -29,19 +28,16 @@ local tarotCardData        = {
 	}
 }
 
----@type { name: string, ipls: array<integer>, coords?: Vector3 }
-local selectedTreasureMap  = treasureMaps[1]
-local checkAllTreasureMaps = false
-local cardButtonSize       = Vector2()
-local visited              = {}
-local selectedSuit         = {
+local cardButtonSize = Vector2()
+local visited        = {}
+local selectedSuit   = {
 	name = "None",
 	---@type array<Vector3>
 	data = {}
 }
 
-local selectedCycle        = 1
-local tpLoadGround         = false
+local selectedCycle  = 1
+local tpLoadGround   = false
 
 
 local selectedCollectible, opened = 0, false
@@ -148,95 +144,7 @@ local function DrawTarotCards()
 	end
 end
 
----@param mapData { name: string, ipls: array<integer>, coords?: Vector3 }
----@return boolean success
----@return string name
-local function __TeleportToTreasureMap(mapData)
-	for _, ipl in ipairs(mapData.ipls) do
-		if (not STREAMING.IS_IPL_ACTIVE_HASH(ipl)) then
-			continue
-		end
-
-		local found, coords, fParam2 = false, Vector3(), 0.0
-		found, coords, fParam2 = STREAMING._GET_IPL_BOUNDING_SPHERE(ipl, coords, fParam2)
-		if (found && not coords:IsZero()) then
-			LocalPlayer.Teleport(coords)
-			return true, mapData.name
-		end
-
-		local maybecoords = mapData.coords
-		if (maybecoords && not maybecoords:IsZero()) then -- special case for 2 treasure maps
-			LocalPlayer.Teleport(maybecoords)
-			return true, mapData.name
-		end
-	end
-
-	return false, ""
-end
-
----@return boolean success
----@return string name
-local function TreasureMapTp()
-	if (checkAllTreasureMaps == false && selectedTreasureMap) then
-		return __TeleportToTreasureMap(selectedTreasureMap)
-	end
-
-	for _, entry in ipairs(treasureMaps) do
-		local success, name = __TeleportToTreasureMap(entry)
-		if (success) then
-			return true, name
-		end
-	end
-
-	return false, ""
-end
-
-local function DrawTreasureMapTp()
-	ImGui.PushFont(Fonts.ChildTitle)
-	ImGui.TextWrapped("Open a treasure map then press the button to teleport to the chest.")
-	ImGui.TextWrapped(
-		"You can choose the exact map you opened or enable the 'Auto' toggle to automatically find the first treasure chest."
-	)
-	ImGui.PopFont()
-
-	ImGui.Spacing()
-	checkAllTreasureMaps = ImGui.Toggle("Auto##treasureMaps", checkAllTreasureMaps)
-	ImGui.HelpMarker("When enabled, checks all possible treasure map locations.")
-
-	if (not checkAllTreasureMaps) then
-		if (ImGui.BeginCombo("Treasure Map", selectedTreasureMap.name)) then
-			for _, entry in ipairs(treasureMaps) do
-				local selected = (entry == selectedTreasureMap)
-				if (ImGui.Selectable(entry.name, selected)) then
-					selectedTreasureMap = entry
-				end
-				if (selected) then
-					ImGui.SetItemDefaultFocus()
-				end
-			end
-			ImGui.EndCombo()
-		end
-	end
-
-	if (ImGui.Button("Teleport##3asba")) then
-		Script.RunInFiber(function()
-			local success, name = TreasureMapTp()
-			if (not success) then
-				Gui.ShowError("JunkScript", "Failed to fetch treasure coordinates!")
-			elseif (checkAllTreasureMaps) then
-				Gui.ShowSuccess("JunkScript", _F("Found '%s' treasure map and teleported the player to it.", name), 7000)
-			end
-		end)
-	end
-	ImGui.Tooltip(
-		"Note: If you plan on claiming multiple treasure maps, please move far away from the treasure's location after collecting it and before opening another map. This is to give the game time to cleanup after you collect your reward so that the script does not get confused. Your collected treasure may still count as valid due to some internal game mechanics which will confuse the script and make it teleport you back to the same location you were just in.\n\nTLDR; collect the reward then teleport somewhere far away before opening another map."
-	)
-end
-
 return function()
-	ImGui.SeparatorText("Treasure Maps")
-	DrawTreasureMapTp()
-
 	ImGui.Spacing()
 	ImGui.SeparatorText("Heirlooms & Tarot Cards")
 

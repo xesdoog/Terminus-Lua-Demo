@@ -8,11 +8,20 @@
 
 
 ---@diagnostic disable: lowercase-global
-local ffi = require("ffi"); ffi.cdef [[ short GetKeyState(int vKey); ]]
+local ffi = require("ffi"); ffi.cdef [[ short GetAsyncKeyState(int vKey); ]]
 
-local user32 = ffi.load("user32")
-_GetKeyState = user32.GetKeyState
+---@type fun(vKey: integer): integer
+_GetAsyncKeyState = ffi.load("user32").GetAsyncKeyState
 
+---@param vKey integer
+---@return integer
+local function GetAsyncKeyState(vKey)
+	if (not Util.IsWindowFocused() || Gui.IsUsingKeyboard()) then
+		return 0
+	end
+
+	return _GetAsyncKeyState(vKey)
+end
 
 --#region defs
 
@@ -36,13 +45,7 @@ eVirtualKeyCodes = { -- https://learn.microsoft.com/en-us/windows/win32/inputdev
 	DIGIT_9                = 0x39,
 	A                      = 0x41,
 	ADD                    = 0x6B,
-
-	-- This is disabled because KeyManager never sees the KEYUP event after alt-tabbing so this key gets stuck on KEYDOWN until you press and release it again.
-	-- Since this is a feature keybinding system not a raw input debugger, having it in the first place is counter-intuitive because it's a modifier key
-	-- often used for window focus switching and it's reserved by the game as the default character switch key. Imagine assigning it to a "suicide" command then alt-tabbing
-	-- during a heist or mission. Now that is simply stupid.
-	-- ALT                    = 0x12,
-
+	ALT                    = 0x12,
 	APPS                   = 0x5D,
 	B                      = 0x42,
 	BACKSPACE              = 0x8,
@@ -236,7 +239,7 @@ end
 
 function VirtualKey:UpdateState()
 	self.m_prev_state    = self.m_state or false
-	self.m_state         = (_GetKeyState(self.code) & 0x8000) != 0
+	self.m_state         = (GetAsyncKeyState(self.code) & 0x8000) != 0
 	self.m_just_pressed  = self.m_state == true && self.m_prev_state == false
 	self.m_just_released = self.m_state == false && self.m_prev_state == true
 end
@@ -326,6 +329,7 @@ function KeyManager:GetKeyByName(name)
 end
 
 ---@param key eVirtualKeyCodes|string
+---@return VirtualKey?
 function KeyManager:GetVirtualKey(key)
 	if (type(key) == "number") then
 		return self:GetKeyByCode(key)
@@ -366,31 +370,31 @@ function KeyManager:IsKeyJustReleased(key)
 	return _key and _key:IsJustPressed() or false
 end
 
----@return boolean, eVirtualKeyCodes? keyCode, string? keyName
+---@return boolean, VirtualKey?
 function KeyManager:IsAnyKeyPressed()
 	for _, key in ipairs(self.m_virtual_keys) do
 		if (key:IsPressed()) then
-			return true, key.code, key.name
+			return true, key
 		end
 	end
 	return false
 end
 
----@return boolean, eVirtualKeyCodes? keyCode, string? keyName
+---@return boolean, VirtualKey?
 function KeyManager:IsAnyKeyJustPressed()
 	for _, key in ipairs(self.m_virtual_keys) do
 		if (key:IsJustPressed()) then
-			return true, key.code, key.name
+			return true, key
 		end
 	end
 	return false
 end
 
----@return boolean, eVirtualKeyCodes? keyCode, string? keyName
+---@return boolean, VirtualKey?
 function KeyManager:IsAnyKeyJustReleased()
 	for _, key in ipairs(self.m_virtual_keys) do
 		if (key:IsJustReleased()) then
-			return true, key.code, key.name
+			return true, key
 		end
 	end
 	return false

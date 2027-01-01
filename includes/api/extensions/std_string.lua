@@ -45,13 +45,19 @@ end
 ---@param str string
 ---@return boolean
 function string.isalpha(str)
+	if (not string.isvalid(str)) then
+		return false
+	end
 	return str:match("^%a+$") ~= nil
 end
 
 -- Returns whether a string is numeric.
 ---@param str string
 ---@return boolean
-function string.isdigit(str)
+function string.isnum(str)
+	if (not string.isvalid(str)) then
+		return false
+	end
 	return str:match("^%d+$") ~= nil
 end
 
@@ -59,7 +65,31 @@ end
 ---@param str string
 ---@return boolean
 function string.isalnum(str)
+	if (not string.isvalid(str)) then
+		return false
+	end
 	return str:match("^%w+$") ~= nil
+end
+
+-- Returns whether a string is hexadecimal.
+---@param str string
+---@return boolean
+function string.ishex(str)
+	if (not string.isvalid(str)) then
+		return false
+	end
+	return str:match("^%x+$") ~= nil
+end
+
+-- Returns whether a string is encoded in Base64.
+---@param str string
+---@return boolean
+function string.isb64(str)
+	if (not string.isvalid(str)) then
+		return false
+	end
+
+	return (#str % 4 == 0) and (str:match("^[A-Za-z0-9+/]+=?=?$") ~= nil)
 end
 
 ---@param str string
@@ -82,7 +112,7 @@ end
 ---@param str string?
 ---@return boolean
 function string.isnullorempty(str)
-	if str == nil then
+	if (str == nil) then
 		return true
 	end
 
@@ -92,21 +122,11 @@ end
 ---@param str string?
 ---@return boolean
 function string.isnullorwhitespace(str)
-	if str == nil then
+	if (str == nil) then
 		return true
 	end
 
 	return str:iswhitespace()
-end
-
----@param str string
----@return boolean
-function string.is_base64(str)
-	if (not string.isvalid(str)) then
-		return false
-	end
-
-	return (#str % 4 == 0) and (str:match("^[A-Za-z0-9+/]+=?=?$") ~= nil)
 end
 
 -- Returns whether a string starts with the provided prefix.
@@ -139,7 +159,7 @@ end
 ---@param text string
 function string.insert(str, pos, text)
 	pos = math.max(1, math.min(pos, #str + 1))
-	return str:sub(1, pos) .. text .. str:sub(pos)
+	return str:sub(1, pos) .. text .. str:sub(pos + 1)
 end
 
 -- Replaces all occurrances of `old` string with `new` string.
@@ -332,7 +352,12 @@ function string.formatmoney(value, currency)
 end
 
 ---@param str string
-function string.hex2string(str)
+---@return string
+function string.fromhex(str)
+	if (not string.isvalid(str)) then
+		return ""
+	end
+
 	return (str:gsub("%x%x", function(digits)
 		return string.char(tonumber(digits, 16))
 	end))
@@ -340,7 +365,7 @@ end
 
 ---@param v string|number
 ---@return string
-function string.hex(v)
+function string.tohex(v)
 	local _type = type(v)
 	if (_type == "string") then
 		return (string.gsub(v, ".", function(char)
@@ -351,4 +376,13 @@ function string.hex(v)
 	end
 
 	return ""
+end
+
+---@param str string
+---@return integer
+function string.tonumber(str)
+	if (not string.isvalid(str)) then
+		return 0
+	end
+	return tonumber(str:gsub("^#", ""):gsub("^0[xX]", ""), 16)
 end

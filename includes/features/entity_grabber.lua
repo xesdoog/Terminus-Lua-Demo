@@ -4,7 +4,6 @@ local Helpers       = require("includes.lib.helpers")
 local IsBitSet      = Bit.IsBitSet
 local FlipBit       = Bit.Flip
 local IsPlaying     = Helpers.IsPlaying
-local Tooltip       = Helpers.Tooltip
 
 
 local INPUT_AIM = NATIVE_INPUTS.INPUT_AIM
@@ -142,7 +141,7 @@ function EntityGrabber:Draw()
 	local keyName = current and current.name or string.format("0x%X", cfg.hotkey)
 
 	cfg.enabled   = ImGui.Toggle("Enable Script##EntityGrabber", cfg.enabled)
-	Tooltip("Aim at an entity with any firearm and press [%s] to bring them to you.", keyName)
+	ImGui.Tooltip(_F("Aim at an entity with any firearm and press [%s] to bring them to you.", keyName))
 
 	if (cfg.enabled) then
 		if (ImGui.BeginCombo("Hotkey##EntityGrabber", keyName)) then
@@ -160,7 +159,7 @@ function EntityGrabber:Draw()
 		end
 
 		cfg.max_distance = ImGui.SliderFloat("Max Distance", cfg.max_distance, 0.0, 500.0)
-		Tooltip(
+		ImGui.Tooltip(
 			"Zero means infinite range as long as the entity can be targeted, which depends on your current weapon's range."
 		)
 

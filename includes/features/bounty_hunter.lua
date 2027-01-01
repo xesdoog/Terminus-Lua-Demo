@@ -72,13 +72,13 @@ return function()
 	local cfg = Config.bounty_kidnapper
 
 	cfg.Knockout = ImGui.Checkbox("Knockout", cfg.Knockout)
-	Helpers.Tooltip("Knockout the target before bringing it.")
+	ImGui.HelpMarker("Knockout the target before bringing it.")
 
 	cfg.Hogtie = ImGui.Checkbox("Hogtie", cfg.Hogtie)
-	Helpers.Tooltip("Hogtie the target before bringing it. May not always succeed.")
+	ImGui.Tooltip("Hogtie the target before bringing it. May not always succeed.")
 
 	cfg.Kill = ImGui.Checkbox("Kill", cfg.Kill)
-	Helpers.Tooltip("Bring the target dead.")
+	ImGui.HelpMarker("Bring the target dead.")
 
 	if (ImGui.Button("Yoink Bounty Target")) then
 		Script.RunInFiber(function()
@@ -89,7 +89,7 @@ return function()
 		end)
 	end
 
-	Helpers.Tooltip(
+	ImGui.Tooltip(
 		"Brings the bounty target to you.\n\n[Note]: Under certain circumstances the target may be invisible but you can still pick them up and deliver them.\nFor clue missions, it is recommended to inspect at least one clue before pressing this button."
 	)
 

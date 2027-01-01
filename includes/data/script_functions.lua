@@ -5,8 +5,10 @@
 local lastGlobalSaveTrigger = TimePoint() -- to avoid flooding the server with global save requests
 
 
-local _TriggerHorseBonding = ScriptFunction("net_main_offline", "22 04 0B 00 00 66 00 39", "TriggerHorseBonding")
-local _SetPlayerWeight     = ScriptFunction("net_camp", "22 02 07 00 00 6D 0D", "SetPlayerWeight")
+local _TriggerHorseBonding    = ScriptFunction("net_main_offline", "22 04 0B 00 00 66 00 39", "TriggerHorseBonding")
+local _SetPlayerWeight        = ScriptFunction("net_camp", "22 02 07 00 00 6D 0D", "SetPlayerWeight")
+local _GiveLootTableReward    = ScriptFunction("interactive_campfire", "22 02 14 00 00 2F", "GiveLootTableReward")
+local _GiveItemDatabaseReward = ScriptFunction("interactive_campfire", "22 05 24", "GiveItemDatabaseReward")
 
 ---@param mountHandle integer
 local function TriggerHorseBonding(mountHandle)
@@ -33,7 +35,35 @@ local function SetPlayerWeight(points, doSaveGlobals)
 	})
 end
 
+---@param rewardHash integer
+---@param isLootTableReward? boolean
+local function GiveScriptReward(rewardHash, isLootTableReward)
+	if (not Script.IsUsingMpScripts()) then
+		return
+	end
+
+	if (isLootTableReward == nil) then
+		isLootTableReward = true
+	end
+
+	if (isLootTableReward) then
+		_GiveLootTableReward:StaticCall(eScrValueType.Void, {
+			{ eScrValueType.Int, rewardHash },
+			{ eScrValueType.Int, 0 }
+		})
+	else
+		_GiveItemDatabaseReward:StaticCall(eScrValueType.Void, {
+			{ eScrValueType.Int,  rewardHash },
+			{ eScrValueType.Bool, false },
+			{ eScrValueType.Int,  255 },
+			{ eScrValueType.Int,  0 },
+			{ eScrValueType.Bool, false },
+		})
+	end
+end
+
 return {
 	TriggerHorseBonding = TriggerHorseBonding,
-	SetPlayerWeight     = SetPlayerWeight
+	SetPlayerWeight     = SetPlayerWeight,
+	GiveScriptReward    = GiveScriptReward,
 }

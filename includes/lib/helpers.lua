@@ -1,11 +1,20 @@
 local Helpers   = {}
 Helpers.__index = Helpers
 
+---@nodiscard
+---@return boolean
+function Helpers.IsPlaying()
+	if (NETWORK.NETWORK_SESSION_IS_TRANSITIONING()) then
+		return false
+	end
+	return Network.IsSessionStarted() && NETWORK.NETWORK_IS_GAME_IN_PROGRESS()
+end
+
 ---@param entity integer
 ---@param attempts? integer
 ---@return boolean
 function Helpers.TryTakeControlOf(entity, attempts)
-	if not (entity and ENTITY.DOES_ENTITY_EXIST(entity)) then
+	if not (entity && ENTITY.DOES_ENTITY_EXIST(entity)) then
 		return false
 	end
 
@@ -14,40 +23,11 @@ function Helpers.TryTakeControlOf(entity, attempts)
 
 	while (not NETWORK.NETWORK_HAS_CONTROL_OF_ENTITY(entity) && i < attempts) do
 		NETWORK.NETWORK_REQUEST_CONTROL_OF_ENTITY(entity)
-		Script.Yield(100)
 		i += 1
+		yield(100)
 	end
 
 	return NETWORK.NETWORK_HAS_CONTROL_OF_ENTITY(entity)
-end
-
----@nodiscard
----@return boolean
-function Helpers.IsPlaying()
-	return Network.IsSessionStarted() && NETWORK.NETWORK_IS_GAME_IN_PROGRESS()
-end
-
----@param text string
----@param ... any optional format args
-function Helpers.Tooltip(text, ...)
-	if (ImGui.IsItemHovered()) then
-		ImGui.SetTooltip(text, ...)
-	end
-end
-
----@nodiscard
----@param n integer
----@param pos integer
----@return boolean
-function Helpers.IsBitSet(n, pos)
-	return ((n >> pos) & 1) != 0
-end
-
----@param n integer
----@param pos integer
----@return integer
-function Helpers.FlipBit(n, pos)
-	return n ~ (1 << pos)
 end
 
 ---@param ped integer
@@ -55,9 +35,9 @@ end
 ---@param opts { boneIndex?: integer, damage?: integer, instigator?: integer, damage?: integer }?
 function Helpers.ShootAtPed(ped, weaponNameOrHash, opts)
 	opts = opts or {}
-	local hash = type(weaponNameOrHash) == "string" ? Util.Joaat(weaponNameOrHash) : weaponNameOrHash
-	if (not WEAPON.IS_WEAPON_VALID(hash)) then
-		return
+	local hash = type(weaponNameOrHash) == "string" ? _J(weaponNameOrHash) : weaponNameOrHash
+	if not (WEAPON.IS_WEAPON_VALID(hash) && WEAPON.IS_WEAPON_A_GUN(hash)) then
+		hash = 0x7194721E
 	end
 
 	local playerPos = LocalPlayer:GetPed():GetPosition()
@@ -123,12 +103,13 @@ function Helpers.TryForceHogtie(ped, numAttempts)
 	TASK.CLEAR_PED_TASKS_IMMEDIATELY(ped, true, true)
 	TASK.CLEAR_PED_SECONDARY_TASK(ped)
 	PED.SET_PED_TO_RAGDOLL(ped, 500, 1000, 0, false, true, 0)
-	Script.Sleep(33)
+	sleep(33)
 
 	while (not PED.IS_PED_HOGTIED(ped) && not PED.IS_PED_BEING_HOGTIED(ped) && i < numAttempts) do
 		TASK.TASK_KNOCKED_OUT_AND_HOGTIED(ped, 0.0, 1)
-		Script.Sleep(2500)
+		PED.SET_PED_CONFIG_FLAG(ped, Enums.ePedConfigFlags.PCF_ForceHogtieOfUnconciousPedToCarryAround, true)
 		i += 1
+		sleep(2500)
 	end
 
 	if (not PED.IS_PED_HOGTIED(ped)) then
@@ -145,13 +126,22 @@ function Helpers.ForceKickPedFromVehicle(ped, doubleCheck)
 		return true
 	end
 
+	local ecf = Enums.eEnterExitVehicleFlags
+	local flags = ecf.ECF_WARP_ENTRY_POINT | ecf.ECF_WARP_PED | ecf.ECF_DONT_WAIT_FOR_VEHICLE_TO_STOP | ecf.ECF_DONT_CLOSE_DOOR | ecf.ECF_JUST_PULL_PED_OUT
 	local maxAttempts = 5
 	local attempts = 0
-	local enterExitVehicleFlags = 1 << 4 | 1 << 6
+
 	while (not PED.IS_PED_ON_FOOT(ped) && attempts < maxAttempts) do
-		TASK.TASK_LEAVE_ANY_VEHICLE(ped, 0, enterExitVehicleFlags)
-		Script.Sleep(500)
+		if (PED.IS_PED_IN_ANY_VEHICLE(ped, true)) then
+			TASK.TASK_LEAVE_ANY_VEHICLE(ped, 0, flags)
+		else
+			local mount = PED.GET_MOUNT(ped)
+			if (mount != 0) then
+				TASK.TASK_DISMOUNT_ANIMAL(ped, flags, 0, 0, 0, mount)
+			end
+		end
 		attempts += 1
+		yield(500)
 	end
 
 	return PED.IS_PED_ON_FOOT(ped)
@@ -161,6 +151,10 @@ end
 ---@param tpOffset? number
 ---@param pedOptions? PedGrabOptions
 function Helpers.BringEntity(entity, tpOffset, pedOptions)
+	if (PED.IS_PED_A_PLAYER(entity)) then
+		return
+	end
+
 	if (not Helpers.TryTakeControlOf(entity)) then
 		log.warning("Failed to take control of target entity!")
 	end
@@ -170,17 +164,19 @@ function Helpers.BringEntity(entity, tpOffset, pedOptions)
 		return
 	end
 
-	if (ENTITY.IS_ENTITY_A_PED(entity) && not PED.IS_PED_A_PLAYER(entity)) then
-		if (not PED.IS_PED_ON_FOOT(entity) && Helpers.ForceKickPedFromVehicle(entity, false)) then
-			log.warning("Failed to kick ped from vehicle!")
+	if (ENTITY.IS_ENTITY_A_PED(entity)) then
+		local isHuman = PED.IS_PED_HUMAN(entity)
+		if (isHuman && not Helpers.ForceKickPedFromVehicle(entity, true)) then
+			log.warning("Failed to kick ped from mount or vehicle!")
 		end
 
 		if (pedOptions?.Knockout) then
-			TASK.TASK_KNOCKED_OUT(entity, 0.0, true)
-			Script.Sleep(250)
+			local pcf = PED.IS_PED_HUMAN(entity) ? Enums.ePedConfigFlags.PCF_Knockedout : Enums.ePedConfigFlags.PCF_IsTranquilized
+			PED.SET_PED_CONFIG_FLAG(entity, pcf, true)
+			sleep(250)
 		end
 
-		if (pedOptions?.Hogtie) then
+		if (isHuman && pedOptions?.Hogtie) then
 			Helpers.TryForceHogtie(entity)
 		elseif (pedOptions?.Kill) then
 			ENTITY.SET_ENTITY_HEALTH(entity, 0, 0)

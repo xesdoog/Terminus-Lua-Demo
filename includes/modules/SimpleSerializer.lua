@@ -29,11 +29,8 @@ function SimpleSerializer:Init()
 		self:Save()
 	end
 
-	Script.RunInFiber(function()
-		while (true) do
-			Script.Yield(5000)
-			self:Save()
-		end
+	Menu.RegisterEventHandler(eMenuEvent.ResourceStopped, function()
+		self:Save()
 	end)
 
 	self.m_initialized = true
@@ -61,7 +58,7 @@ end
 function SimpleSerializer:Save()
 	local f, e = self.m_path:Open("w")
 	if (not f) then
-		log.ferror("Failed to opend path: '%s': %s", self.m_path, e)
+		log.ferror("Failed to open path: '%s': %s", self.m_path, e)
 		return
 	end
 

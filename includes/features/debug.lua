@@ -6,6 +6,7 @@ local dailyChallengeGoals = require("includes.daily_challenges.challenge_goals")
 local dailyChallengeStats = require("includes.daily_challenges.challenge_stats")
 local icons               = require("includes.lib.icons")
 local inventoryItemHash   = 0
+local lootRewardData      = { buffer = "", isLootTableReward = true }
 local fieldGuide          = {
 	numEntries       = table.getlen(Enums.eAnimalType),
 	searchBuffer     = "",
@@ -101,7 +102,64 @@ local function TryAddItem()
 	Memory.Free(guid2)
 end
 
-local function DrawGXT()
+local function DrawInventoryTest()
+	inventoryItemHash = ImGui.InputInt("Item Hash", inventoryItemHash, 0, 0)
+	if (inventoryItemHash != 0 && ImGui.Button("Add Item Test")) then
+		Script.RunInFiber(TryAddItem)
+	end
+
+	ImGui.Spacing()
+	ImGui.SeparatorText("Daily Challenges")
+	if (ImGui.Button("Complete All Dailies")) then
+		Script.RunInFiber(function()
+			for chalName, goals in pairs(dailyChallengeGoals) do
+				local chalHash = _J(chalName)
+				for _, goalName in ipairs(goals) do
+					local goalHash = _J(goalName)
+					if (STATS.CHAL_IS_GOAL_ACTIVE(chalHash, goalHash)) then
+						STATS.CHAL_SET_GOAL_PROGRESS_INT(chalHash, goalHash, 9999)
+					end
+				end
+			end
+
+			for _, data in ipairs(dailyChallengeStats) do
+				Stats.IncrementInt(data.base, data.perm, data.val)
+			end
+		end)
+	end
+end
+
+local function DrawLootRewards()
+	lootRewardData.isLootTableReward = ImGui.Toggle("Is Loot Table Reward", lootRewardData.isLootTableReward)
+	lootRewardData.buffer = ImGui.InputTextWithHint("##reward",
+		"Reward Hash (str, hex, int32, uint32)",
+		lootRewardData.buffer,
+		256
+	)
+
+	ImGui.BeginDisabled(not string.isvalid(lootRewardData.buffer))
+	if (ImGui.Button("Claim Reward")) then
+		local str  = lootRewardData.buffer
+		local hash = 0
+		if (str:isnum() or str:ishex()) then
+			hash = str:tonumber()
+		else
+			hash = _J(str)
+		end
+
+		if (hash == 0) then
+			log.error("Invalid reward hash")
+			return
+		end
+
+		Script.RunInFiber(function()
+			ScrFuncs.GiveScriptReward(hash, lootRewardData.isLootTableReward)
+		end)
+	end
+	ImGui.EndDisabled()
+end
+
+local function DrawStrings()
 	gxtBuff._type = ImGui.Combo("Type##GXT", gxtBuff._type, "String\0Integer\0")
 
 	if (gxtBuff._type == 0) then
@@ -109,7 +167,7 @@ local function DrawGXT()
 			ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.CharsUppercase)
 		if (not gxtBuff.str:isempty()) then
 			ImGui.SameLine(); ImGui.TextDisabled("(?)")
-			Helpers.Tooltip("Press [ENTER] to assign the JOAAT hash of this string.")
+			ImGui.Tooltip("Press [ENTER] to assign the JOAAT hash of this string.")
 			if (gxtBuff.strChanged) then
 				gxtBuff.hash = _J(gxtBuff.str)
 			end
@@ -440,36 +498,18 @@ local function DrawFieldGuide()
 			fieldGuide.cancelInProgress = false
 		end)
 	end
-	Helpers.Tooltip(
-		"This takes a few seconds to complete in order to (hopefully) stay under the radar.\nThere are 250 entries in the animal field guide, and there's a full second delay between each animal entry.\nIf my math is mathing, that's about 4 minutes.")
+	ImGui.Tooltip(
+		"This takes a few seconds to complete in order to (hopefully) stay under the radar.\nThere are 250 entries in the animal field guide, and there's a full second delay between each animal entry.\nIf my math is mathing, that's about 4 minutes."
+	)
 end
 
 return function()
 	ImGui.SeparatorText("Inventory")
-	inventoryItemHash = ImGui.InputInt("Item Hash", inventoryItemHash, 0, 0)
-	if (inventoryItemHash != 0 && ImGui.Button("Add Item Test")) then
-		Script.RunInFiber(TryAddItem)
-	end
+	DrawInventoryTest()
 
 	ImGui.Spacing()
-	ImGui.SeparatorText("Daily Challenges")
-	if (ImGui.Button("Complete All Dailies")) then
-		Script.RunInFiber(function()
-			for chalName, goals in pairs(dailyChallengeGoals) do
-				local chalHash = _J(chalName)
-				for _, goalName in ipairs(goals) do
-					local goalHash = _J(goalName)
-					if (STATS.CHAL_IS_GOAL_ACTIVE(chalHash, goalHash)) then
-						STATS.CHAL_SET_GOAL_PROGRESS_INT(chalHash, goalHash, 9999)
-					end
-				end
-			end
-
-			for _, data in ipairs(dailyChallengeStats) do
-				Stats.IncrementInt(data.base, data.perm, data.val)
-			end
-		end)
-	end
+	ImGui.SeparatorText("Loot Rewards")
+	DrawLootRewards()
 
 	ImGui.Spacing()
 	ImGui.SeparatorText("Horse")
@@ -480,8 +520,8 @@ return function()
 	DrawFieldGuide()
 
 	ImGui.Spacing()
-	ImGui.SeparatorText("GXT Explorer")
-	DrawGXT()
+	ImGui.SeparatorText("Strings")
+	DrawStrings()
 
 	ImGui.Spacing()
 	ImGui.SeparatorText("ScrFunc")
